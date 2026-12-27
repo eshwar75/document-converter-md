@@ -1,0 +1,21 @@
+{
+	"name": "document-converter-md",
+	"version": "1.0.0",
+	"description": "",
+	"main": "index.js",
+	"scripts": {
+		"test": "echo \"Error: no test specified\" && exit 1",
+		"convert": "node src/index.js"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/eshwar75/document-converter-md.git"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"bugs": {
+		"url": "https://github.com/eshwar75/document-converter-md/issues"
+	},
+	"homepage": "https://github.com/eshwar75/document-converter-md#readme"
+}

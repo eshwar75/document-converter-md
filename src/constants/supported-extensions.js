@@ -1,0 +1,16 @@
+export const SUPPORTED_EXTENSIONS = new Set([
+	'.pdf',
+	'.docx',
+	'.pptx',
+	'.xlsx',
+	'.xls',
+	'.html',
+	'.htm',
+	'.csv',
+	'.json',
+	'.png',
+	'.jpg',
+	'.jpeg',
+	'.wav',
+	'.mp3',
+]);
