@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { SUPPORTED_EXTENSIONS } from "./constants/supported-extensions.js";
+import { IMAGE_EXTENSION_SET, SUPPORTED_EXTENSION_SET } from "./constants";
+import { extractText } from "./services";
+import { PROCESS_CONFIG } from "./config/process.config";
 
 const execFileAsync = promisify(execFile);
 
@@ -29,7 +31,7 @@ function findFiles(directory) {
             files.push(...findFiles(fullPath));
         } else if (
             entry.isFile() &&
-            SUPPORTED_EXTENSIONS.has(
+            SUPPORTED_EXTENSION_SET.has(
                 path.extname(entry.name).toLowerCase()
             )
         ) {
@@ -65,18 +67,73 @@ async function convertFile(file) {
         recursive: true,
     });
 
+    // try {
+    //     const { stdout } = await execFileAsync(
+    //         "markitdown",
+    //         [file],
+    //         {
+    //             maxBuffer: 50 * 1024 * 1024,
+    //             encoding: "utf8",
+    //         }
+    //     );
+
+    //     // Save Markdown output
+    //     fs.writeFileSync(markdownFile, stdout, "utf8");
+
+    //     // Save JSON output
+    //     const jsonData = {
+    //         metadata: {
+    //             source: relativePath,
+    //             filename: inputFilename,
+    //             file_type: fileExtension,
+    //             conversion_format: "markdown",
+    //             conversion_status: "completed",
+    //         },
+    //         content: {
+    //             format: "markdown",
+    //             text: stdout,
+    //         }
+    //     };
+
+    //     fs.writeFileSync(
+    //         jsonFile,
+    //         JSON.stringify(jsonData, null, 2),
+    //         "utf8"
+    //     );
+
+    //     console.log(`Converted: ${file}`);
+    //     console.log(`Markdown: ${markdownFile}`);
+    //     console.log(`JSON: ${jsonFile}`);
+
+    //     return true;
+    // } catch (error) {
+    //     const message =
+    //         error instanceof Error ? error.message : String(error);
+
+    //     console.error(`Failed: ${file} | ${message}`);
+    //     return false;
+    // }
     try {
-        const { stdout } = await execFileAsync(
-            "markitdown",
-            [file],
-            {
-                maxBuffer: 50 * 1024 * 1024,
-                encoding: "utf8",
-            }
-        );
+        let markdown;
+
+        const isImage = IMAGE_EXTENSION_SET.has(fileExtension);
+
+        if (isImage) {
+            // Extract text using PaddleOCR
+            markdown = await extractText(file);
+        } else {
+            // Convert documents using MarkItDown
+            const { stdout } = await execFileAsync(
+                "markitdown",
+                [file],
+                { maxBuffer: PROCESS_CONFIG.maxBuffer, encoding: PROCESS_CONFIG.encoding }
+            );
+
+            markdown = stdout;
+        }
 
         // Save Markdown output
-        fs.writeFileSync(markdownFile, stdout, "utf8");
+        fs.writeFileSync(markdownFile, markdown, "utf8");
 
         // Save JSON output
         const jsonData = {
@@ -86,11 +143,12 @@ async function convertFile(file) {
                 file_type: fileExtension,
                 conversion_format: "markdown",
                 conversion_status: "completed",
+                conversion_engine: isImage ? "paddleocr" : "markitdown",
             },
             content: {
                 format: "markdown",
-                text: stdout,
-            }
+                text: markdown,
+            },
         };
 
         fs.writeFileSync(
@@ -100,6 +158,7 @@ async function convertFile(file) {
         );
 
         console.log(`Converted: ${file}`);
+        console.log(`Engine: ${isImage ? "PaddleOCR" : "MarkItDown"}`);
         console.log(`Markdown: ${markdownFile}`);
         console.log(`JSON: ${jsonFile}`);
 
