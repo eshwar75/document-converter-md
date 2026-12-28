@@ -1,14 +1,16 @@
-
-const fs = require("node:fs");
-const path = require("node:path");
-const { execFile } = require("node:child_process");
-const { promisify } = require("node:util");
-const { SUPPORTED_EXTENSIONS } = require("./constants/supported-extensions.js");
+import fs from "node:fs";
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { SUPPORTED_EXTENSIONS } from "./constants/supported-extensions.js";
 
 const execFileAsync = promisify(execFile);
 
 const INPUT_DIR = path.resolve("input");
 const OUTPUT_DIR = path.resolve("output");
+
+const MARKITDOWN_DIR = path.join(OUTPUT_DIR, "markitdown");
+const JSON_DIR = path.join(OUTPUT_DIR, "json");
 
 // Recursively find supported files
 function findFiles(directory) {
@@ -41,13 +43,25 @@ function findFiles(directory) {
 // Convert file using MarkItDown CLI
 async function convertFile(file) {
     const relativePath = path.relative(INPUT_DIR, file);
+    const inputFilename = path.basename(file);
+    const fileExtension = path.extname(inputFilename).toLowerCase();
 
-    const outputFile = path.join(
-        OUTPUT_DIR,
+    const markdownFile = path.join(
+        MARKITDOWN_DIR,
         relativePath.replace(/\.[^.]+$/, ".md")
     );
 
-    fs.mkdirSync(path.dirname(outputFile), {
+    const jsonFile = path.join(
+        JSON_DIR,
+        relativePath.replace(/\.[^.]+$/, ".json")
+    );
+
+    // Create output directories
+    fs.mkdirSync(path.dirname(markdownFile), {
+        recursive: true,
+    });
+
+    fs.mkdirSync(path.dirname(jsonFile), {
         recursive: true,
     });
 
@@ -61,20 +75,48 @@ async function convertFile(file) {
             }
         );
 
-        fs.writeFileSync(outputFile, stdout, "utf8");
+        // Save Markdown output
+        fs.writeFileSync(markdownFile, stdout, "utf8");
 
-        console.log(`Converted: ${file} -> ${outputFile}`);
+        // Save JSON output
+        const jsonData = {
+            metadata: {
+                source: relativePath,
+                filename: inputFilename,
+                file_type: fileExtension,
+                conversion_format: "markdown",
+                conversion_status: "completed",
+            },
+            content: {
+                format: "markdown",
+                text: stdout,
+            }
+        };
+
+        fs.writeFileSync(
+            jsonFile,
+            JSON.stringify(jsonData, null, 2),
+            "utf8"
+        );
+
+        console.log(`Converted: ${file}`);
+        console.log(`Markdown: ${markdownFile}`);
+        console.log(`JSON: ${jsonFile}`);
 
         return true;
     } catch (error) {
-        console.error(`Failed: ${file} | ${error.message}`);
+        const message =
+            error instanceof Error ? error.message : String(error);
+
+        console.error(`Failed: ${file} | ${message}`);
         return false;
     }
 }
 
 // Main function
 async function main() {
-    fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+    fs.mkdirSync(MARKITDOWN_DIR, { recursive: true });
+    fs.mkdirSync(JSON_DIR, { recursive: true });
 
     const files = findFiles(INPUT_DIR);
 

@@ -5,7 +5,9 @@
 	"main": "index.js",
 	"scripts": {
 		"test": "echo \"Error: no test specified\" && exit 1",
-		"convert": "node src/index.js"
+		"convert": "node src/index.js",
+		"typecheck": "tsc --noEmit",
+		"build": "tsc"
 	},
 	"repository": {
 		"type": "git",
@@ -17,5 +19,12 @@
 	"bugs": {
 		"url": "https://github.com/eshwar75/document-converter-md/issues"
 	},
-	"homepage": "https://github.com/eshwar75/document-converter-md#readme"
+	"homepage": "https://github.com/eshwar75/document-converter-md#readme",
+	"devDependencies": {
+		"@types/node": "^26.6.12",
+		"typescript": "^7.1.2"
+	},
+	"dependencies": {
+		"pdf-lib": "^1.17.1"
+	}
 }
