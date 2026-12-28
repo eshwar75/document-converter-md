@@ -15,6 +15,7 @@ export const ConversionFormat = {
 export const OutputFormat = {
 	MARKDOWN: 'markitdown',
 	JSON: 'json',
+	FAILED: 'failed',
 } as const;
 
 export const ConversionCommand = {

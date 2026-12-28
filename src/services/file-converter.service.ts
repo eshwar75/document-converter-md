@@ -1,5 +1,4 @@
-import fs from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import {
@@ -7,18 +6,17 @@ import {
 	ConversionFormat,
 	ConversionStatus,
 	IMAGE_EXTENSION_SET,
-	OutputFormat,
 } from '../constants';
 import { extractImageText } from './ocr.service';
-import { TEXT_ENCODINGS } from '../config';
+import {
+	FAILED_DIR,
+	INPUT_DIR,
+	JSON_DIR,
+	MARKITDOWN_DIR,
+	TEXT_ENCODINGS,
+} from '../config';
 import { ConvertedDocument } from '../types';
 import { extractFile } from '../adapters';
-
-const INPUT_DIR = path.resolve('input');
-const OUTPUT_DIR = path.resolve('output');
-
-const MARKITDOWN_DIR = path.join(OUTPUT_DIR, OutputFormat.MARKDOWN);
-const JSON_DIR = path.join(OUTPUT_DIR, OutputFormat.JSON);
 
 // Convert file using MarkItDown CLI
 export async function convertFile(file: string): Promise<boolean> {
@@ -37,18 +35,15 @@ export async function convertFile(file: string): Promise<boolean> {
 	);
 
 	// Create output directories
-	fs.mkdirSync(path.dirname(markdownFile), {
-		recursive: true,
-	});
+	await mkdir(path.dirname(markdownFile), { recursive: true });
 
-	fs.mkdirSync(path.dirname(jsonFile), {
-		recursive: true,
-	});
+	await mkdir(path.dirname(jsonFile), { recursive: true });
+
+	const isImage = IMAGE_EXTENSION_SET.has(fileExtension);
 
 	try {
 		let markdown;
 
-		const isImage = IMAGE_EXTENSION_SET.has(fileExtension);
 		const isPdf = fileExtension === '.pdf';
 		let totalPages: number = 0;
 
@@ -67,7 +62,7 @@ export async function convertFile(file: string): Promise<boolean> {
 		}
 
 		// Save Markdown output
-		fs.writeFileSync(markdownFile, markdown, TEXT_ENCODINGS.UTF8);
+		await writeFile(markdownFile, markdown, TEXT_ENCODINGS.UTF8);
 
 		// Save JSON output
 		const jsonData: ConvertedDocument = {
@@ -88,11 +83,7 @@ export async function convertFile(file: string): Promise<boolean> {
 			},
 		};
 
-		fs.writeFileSync(
-			jsonFile,
-			JSON.stringify(jsonData, null, 2),
-			TEXT_ENCODINGS.UTF8,
-		);
+		writeFile(jsonFile, JSON.stringify(jsonData, null, 2), TEXT_ENCODINGS.UTF8);
 
 		console.log(`Converted: ${file}`);
 		console.log(`Engine: ${isImage ? 'PaddleOCR' : 'MarkItDown'}`);
@@ -103,7 +94,40 @@ export async function convertFile(file: string): Promise<boolean> {
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 
+		try {
+			const failedFile = path.join(
+				FAILED_DIR,
+				relativePath.replace(/\.[^.]+$/, '.json'),
+			);
+
+			await mkdir(path.dirname(failedFile), { recursive: true });
+
+			await writeFile(
+				failedFile,
+				JSON.stringify(
+					{
+						metadata: {
+							source: relativePath,
+							filename: inputFilename,
+							file_type: fileExtension,
+							conversion_status: ConversionStatus.FAILED,
+							conversion_engine: isImage
+								? ConversionEngine.PADDLEOCR
+								: ConversionEngine.MARKITDOWN,
+						},
+						error: message,
+					},
+					null,
+					2,
+				),
+				TEXT_ENCODINGS.UTF8,
+			);
+		} catch (reportError) {
+			console.error('Failed to save error report:', reportError);
+		}
+
 		console.error(`Failed: ${file} | ${message}`);
+
 		return false;
 	}
 }
