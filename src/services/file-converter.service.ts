@@ -1,24 +1,24 @@
 import fs from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { PDFDocument } from 'pdf-lib';
 import {
 	ConversionEngine,
 	ConversionFormat,
 	ConversionStatus,
 	IMAGE_EXTENSION_SET,
+	OutputFormat,
 } from '../constants';
-import { extractText } from './ocr.service';
-import { PROCESS_CONFIG } from '../config';
+import { extractImageText } from './ocr.service';
+import { TEXT_ENCODINGS } from '../config';
 import { ConvertedDocument } from '../types';
-
-const execFileAsync = promisify(execFile);
+import { extractFile } from '../adapters';
 
 const INPUT_DIR = path.resolve('input');
 const OUTPUT_DIR = path.resolve('output');
 
-const MARKITDOWN_DIR = path.join(OUTPUT_DIR, 'markitdown');
-const JSON_DIR = path.join(OUTPUT_DIR, 'json');
+const MARKITDOWN_DIR = path.join(OUTPUT_DIR, OutputFormat.MARKDOWN);
+const JSON_DIR = path.join(OUTPUT_DIR, OutputFormat.JSON);
 
 // Convert file using MarkItDown CLI
 export async function convertFile(file: string): Promise<boolean> {
@@ -49,22 +49,25 @@ export async function convertFile(file: string): Promise<boolean> {
 		let markdown;
 
 		const isImage = IMAGE_EXTENSION_SET.has(fileExtension);
+		const isPdf = fileExtension === '.pdf';
+		let totalPages: number = 0;
+
+		if (isPdf) {
+			const fileBuffer = await readFile(file);
+			const pdf = await PDFDocument.load(fileBuffer);
+			totalPages = pdf.getPageCount();
+		}
 
 		if (isImage) {
 			// Extract text using PaddleOCR
-			markdown = await extractText(file);
+			markdown = await extractImageText(file);
 		} else {
 			// Convert documents using MarkItDown
-			const { stdout } = await execFileAsync('markitdown', [file], {
-				maxBuffer: PROCESS_CONFIG.maxBuffer,
-				encoding: PROCESS_CONFIG.encoding,
-			});
-
-			markdown = stdout;
+			markdown = await extractFile(file);
 		}
 
 		// Save Markdown output
-		fs.writeFileSync(markdownFile, markdown, 'utf8');
+		fs.writeFileSync(markdownFile, markdown, TEXT_ENCODINGS.UTF8);
 
 		// Save JSON output
 		const jsonData: ConvertedDocument = {
@@ -72,6 +75,7 @@ export async function convertFile(file: string): Promise<boolean> {
 				source: relativePath,
 				filename: inputFilename,
 				file_type: fileExtension,
+				total_pages: totalPages ?? 0,
 				conversion_format: ConversionFormat.MARKDOWN,
 				conversion_status: ConversionStatus.COMPLETED,
 				conversion_engine: isImage
@@ -84,7 +88,11 @@ export async function convertFile(file: string): Promise<boolean> {
 			},
 		};
 
-		fs.writeFileSync(jsonFile, JSON.stringify(jsonData, null, 2), 'utf8');
+		fs.writeFileSync(
+			jsonFile,
+			JSON.stringify(jsonData, null, 2),
+			TEXT_ENCODINGS.UTF8,
+		);
 
 		console.log(`Converted: ${file}`);
 		console.log(`Engine: ${isImage ? 'PaddleOCR' : 'MarkItDown'}`);

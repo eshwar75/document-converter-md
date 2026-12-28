@@ -12,6 +12,15 @@ export const ConversionFormat = {
 	MARKDOWN: 'markdown',
 } as const;
 
+export const OutputFormat = {
+	MARKDOWN: 'markitdown',
+	JSON: 'json',
+} as const;
+
+export const ConversionCommand = {
+	MARKITDOWN: 'markitdown',
+} as const;
+
 export type ConversionStatus =
 	(typeof ConversionStatus)[keyof typeof ConversionStatus];
 
@@ -20,3 +29,5 @@ export type ConversionEngine =
 
 export type ConversionFormat =
 	(typeof ConversionFormat)[keyof typeof ConversionFormat];
+
+export type OutputFormat = (typeof OutputFormat)[keyof typeof OutputFormat];

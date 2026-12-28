@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { convertFile, findFiles } from './services';
+import { OutputFormat } from './constants';
 
 const INPUT_DIR = path.resolve('input');
 const OUTPUT_DIR = path.resolve('output');
 
-const MARKITDOWN_DIR = path.join(OUTPUT_DIR, 'markitdown');
-const JSON_DIR = path.join(OUTPUT_DIR, 'json');
+const MARKITDOWN_DIR = path.join(OUTPUT_DIR, OutputFormat.MARKDOWN);
+const JSON_DIR = path.join(OUTPUT_DIR, OutputFormat.JSON);
 
 async function main(): Promise<void> {
 	fs.mkdirSync(MARKITDOWN_DIR, { recursive: true });
