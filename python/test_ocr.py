@@ -2,7 +2,7 @@
 from pathlib import Path
 from paddleocr import PaddleOCR
 
-BASE_DIR = Path(__file__).parent
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 IMAGE_PATH = BASE_DIR / "input" / "sample.png"
 
 if not IMAGE_PATH.exists():
