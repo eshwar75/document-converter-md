@@ -30,7 +30,7 @@
 // }
 
 import path from 'node:path';
-import { runImageOCR, runScannedPDFOCR } from '../adapters/paddle-ocr.adapter';
+import { runImageOCR, runScannedPDFOCR } from '../adapters';
 
 export async function extractImageText(imagePath: string): Promise<string> {
 	const results = await runImageOCR(path.resolve(imagePath));
