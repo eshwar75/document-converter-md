@@ -30,7 +30,7 @@
 // }
 
 import path from 'node:path';
-import { runImageOCR, runScannedPDFOCR } from '../adapters';
+import { runImageOCR, runPPStructure, runScannedPDFOCR } from '../adapters';
 
 export async function extractImageText(imagePath: string): Promise<string> {
 	const results = await runImageOCR(path.resolve(imagePath));
@@ -44,4 +44,16 @@ export async function extractScannedPDFText(pdfPath: string): Promise<string> {
 	return results
 		.map(page => `## Page ${page.page}\n\n${page.text}`)
 		.join('\n\n');
+}
+
+export async function extractPPStructure(inputPath: string): Promise<string> {
+	const result = await runPPStructure(path.resolve(inputPath));
+
+	if (typeof result.content.text !== 'string') {
+		throw new TypeError(
+			`Expected Markdown string, received ${typeof result.content.text}`,
+		);
+	}
+
+	return result.content.text.trim();
 }
