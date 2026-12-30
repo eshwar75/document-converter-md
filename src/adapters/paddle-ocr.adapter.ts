@@ -3,10 +3,14 @@ import { promisify } from 'node:util';
 import { PROCESS_CONFIG } from '../config';
 import {
 	IMAGE_OCR_SCRIPT,
+	PDF_DETECTOR_SCRIPT,
 	PYTHON_PATH,
+	PYTHON_SERVICES_DIR,
+	PYTHON_SOURCE_DIR,
 	SCANNED_PDF_OCR_SCRIPT,
 } from './python.adapter';
 import { OCRPage } from '../types';
+import { PDFDetectionResult } from '../constants';
 
 const execFileAsync = promisify(execFile);
 
@@ -75,11 +79,53 @@ const execFileAsync = promisify(execFile);
 // 	return executeOCR<OCRPage[]>(SCANNED_PDF_OCR_SCRIPT, inputPath);
 // }
 
+// async function executeOCR(script: string, inputPath: string): Promise<string> {
+// 	try {
+// 		const { stdout } = await execFileAsync(PYTHON_PATH, [script, inputPath], {
+// 			maxBuffer: PROCESS_CONFIG.maxBuffer,
+// 			encoding: PROCESS_CONFIG.encoding,
+// 		});
+
+// 		return stdout.trim();
+// 	} catch (error: unknown) {
+// 		const err = error as {
+// 			code?: number;
+// 			signal?: string;
+// 			stdout?: string;
+// 			stderr?: string;
+// 			message?: string;
+// 		};
+
+// 		console.error('Python OCR execution failed');
+// 		console.error('Exit code:', err.code);
+// 		console.error('Signal:', err.signal);
+// 		console.error('stdout:', err.stdout);
+// 		console.error('stderr:', err.stderr);
+
+// 		throw new Error(`OCR failed: ${err.stderr || err.message}`);
+// 	}
+// }
+
+// export async function runImageOCR(inputPath: string): Promise<string> {
+// 	return executeOCR(IMAGE_OCR_SCRIPT, inputPath);
+// }
+
+// export async function runScannedPDFOCR(inputPath: string): Promise<OCRPage[]> {
+// 	const stdout = await executeOCR(SCANNED_PDF_OCR_SCRIPT, inputPath);
+
+// 	return JSON.parse(stdout) as OCRPage[];
+// }
+
 async function executeOCR(script: string, inputPath: string): Promise<string> {
 	try {
 		const { stdout } = await execFileAsync(PYTHON_PATH, [script, inputPath], {
+			cwd: PYTHON_SERVICES_DIR,
 			maxBuffer: PROCESS_CONFIG.maxBuffer,
 			encoding: PROCESS_CONFIG.encoding,
+			env: {
+				...process.env,
+				PYTHONPATH: PYTHON_SOURCE_DIR,
+			},
 		});
 
 		return stdout.trim();
@@ -110,4 +156,12 @@ export async function runScannedPDFOCR(inputPath: string): Promise<OCRPage[]> {
 	const stdout = await executeOCR(SCANNED_PDF_OCR_SCRIPT, inputPath);
 
 	return JSON.parse(stdout) as OCRPage[];
+}
+
+export async function detectPDFType(
+	inputPath: string,
+): Promise<PDFDetectionResult> {
+	const stdout = await executeOCR(PDF_DETECTOR_SCRIPT, inputPath);
+
+	return JSON.parse(stdout) as PDFDetectionResult;
 }

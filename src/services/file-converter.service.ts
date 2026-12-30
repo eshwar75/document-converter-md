@@ -150,6 +150,7 @@ import {
 	ConversionFormat,
 	ConversionStatus,
 	IMAGE_EXTENSION_SET,
+	PDF_TYPE,
 } from '../constants';
 import { extractImageText, extractScannedPDFText } from './ocr.service';
 import {
@@ -160,7 +161,7 @@ import {
 	TEXT_ENCODINGS,
 } from '../config';
 import { ConvertedDocument } from '../types';
-import { extractFile } from '../adapters';
+import { detectPDFType, extractFile } from '../adapters';
 
 export async function convertFile(file: string): Promise<boolean> {
 	const relativePath = path.relative(INPUT_DIR, file);
@@ -198,8 +199,21 @@ export async function convertFile(file: string): Promise<boolean> {
 
 		if (isImage) {
 			markdown = await extractImageText(file);
-			// } else if (isPdf) {
-			// 	markdown = await extractScannedPDFText(file);
+		} else if (isPdf) {
+			const detection = await detectPDFType(file);
+
+			if (detection.pdf_type === PDF_TYPE.TEXT) {
+				console.log('text-----');
+				markdown = await extractFile(file);
+			} else if (detection.pdf_type === PDF_TYPE.SCANNED) {
+				console.log('scanned-----');
+
+				markdown = await extractScannedPDFText(file);
+			} else {
+				// Mixed PDF: handle each page separately.
+				console.log('future implentations');
+				// markdown = await extractMixedPDFText(file, detection);
+			}
 		} else {
 			markdown = await extractFile(file);
 		}
