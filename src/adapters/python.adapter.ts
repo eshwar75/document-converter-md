@@ -24,3 +24,8 @@ export const PDF_DETECTOR_SCRIPT = path.resolve(
 	PROJECT_ROOT,
 	'python-services/src/pdf/pdf_detector.py',
 );
+
+export const PP_STRUCTURE_SCRIPT = path.resolve(
+	PROJECT_ROOT,
+	'python-services/src/document_structure/pp_structure_service.py',
+);
