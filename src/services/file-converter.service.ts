@@ -319,7 +319,7 @@ import {
 	TEXT_ENCODINGS,
 } from '../config';
 
-import { ConvertedDocument } from '../types';
+import { ConvertedDocument, PptxTable, PptxChart } from '../types';
 import { detectPDFType, extractFile } from '../adapters';
 import { convertJsonToMarkdown } from '../converters';
 import { processDocumentChunks } from '../services';
@@ -330,6 +330,7 @@ import {
 	normalizePptxMarkdown,
 	mergePptxCharts,
 } from '../utils';
+import { extractPptxTables } from '../utils';
 
 export async function convertFile(file: string): Promise<boolean> {
 	const relativePath = path.relative(INPUT_DIR, file);
@@ -365,6 +366,8 @@ export async function convertFile(file: string): Promise<boolean> {
 		let markdown = '';
 		let totalPages = 0;
 		let totalSlides = 0;
+		let charts: PptxChart[] = [];
+		let tables: PptxTable[] = [];
 
 		// Get PDF page count
 		if (isPdf) {
@@ -408,8 +411,13 @@ export async function convertFile(file: string): Promise<boolean> {
 			markdown = await extractFile(file);
 			markdown = normalizeDocumentSections(markdown);
 			// markdown = normalizeMarkdownTables(markdown);
-			const charts = await extractPptxCharts(file);
-			markdown = mergePptxCharts(markdown, charts);
+			const pptxContent = await extractPptxCharts(file);
+
+			charts = pptxContent.charts;
+			tables = pptxContent.tables;
+
+			markdown = mergePptxCharts(markdown, charts, tables);
+			// markdown = mergePptxCharts(markdown, charts);
 			markdown = normalizeMarkdown(markdown);
 
 			totalSlides = markdown.match(/^## Slide \d+:/gm)?.length ?? 0;
@@ -440,6 +448,7 @@ export async function convertFile(file: string): Promise<boolean> {
 				format: ConversionFormat.MARKDOWN,
 				text: markdown,
 			},
+			...(isPptx && { charts, tables }),
 		};
 
 		// Save JSON

@@ -36,6 +36,7 @@ import {
 	runPptxCharts,
 	runScannedPDFOCR,
 } from '../adapters';
+import { PptxChart, PptxContent } from '../types';
 
 export async function extractImageText(imagePath: string): Promise<string> {
 	const results = await runImageOCR(path.resolve(imagePath));
@@ -63,25 +64,8 @@ export async function extractPPStructure(inputPath: string): Promise<string> {
 	return result.content.text.trim();
 }
 
-export interface PptxChartPoint {
-	x: number;
-	y: number;
-}
-
-export interface PptxChartSeries {
-	name: string;
-	data: PptxChartPoint[];
-}
-
-export interface PptxChart {
-	slide_number: number;
-	chart_type: string;
-	chart_title: string;
-	series: PptxChartSeries[];
-}
-
-export async function extractPptxCharts(file: string): Promise<PptxChart[]> {
+export async function extractPptxCharts(file: string): Promise<PptxContent> {
 	const results = await runPptxCharts(path.resolve(file));
 
-	return results as PptxChart[];
+	return results as PptxContent;
 }
