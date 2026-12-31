@@ -10,4 +10,6 @@ export const JSON_DIR = path.join(OUTPUT_DIR, OutputFormat.JSON);
 
 export const FAILED_DIR = path.join(OUTPUT_DIR, OutputFormat.FAILED);
 
+export const CHUNK_DIR = path.join(OUTPUT_DIR, OutputFormat.CHUNKS);
+
 export const OUTPUT_DIRS = [MARKITDOWN_DIR, JSON_DIR, FAILED_DIR];

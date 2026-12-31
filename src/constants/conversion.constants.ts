@@ -6,6 +6,8 @@ export const ConversionStatus = {
 export const ConversionEngine = {
 	MARKITDOWN: 'markitdown',
 	PADDLEOCR: 'paddleocr',
+	PP_STRUCTURE: 'pp-structure-v3',
+	JSON: 'json',
 } as const;
 
 export const ConversionFormat = {
@@ -16,6 +18,7 @@ export const OutputFormat = {
 	MARKDOWN: 'markitdown',
 	JSON: 'json',
 	FAILED: 'failed',
+	CHUNKS: 'chunks',
 } as const;
 
 export const ConversionCommand = {
