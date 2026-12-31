@@ -1,4 +1,5 @@
 import { PptxChart, PptxTable } from '../types';
+import { normalizeTableRows } from './normalizeMarkdown';
 
 function escapeRegex(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -261,6 +262,32 @@ function escapeRegex(value: string): string {
 // 		.trim();
 // }
 
+function removeExistingChartSections(markdown: string): string {
+	const lines = markdown.split('\n');
+	const result: string[] = [];
+
+	let skippingChart = false;
+
+	for (const line of lines) {
+		// Detect a chart heading
+		if (/^### Chart(?:\s*:.*)?\s*$/.test(line)) {
+			skippingChart = true;
+			continue;
+		}
+
+		// Stop skipping when another heading starts
+		if (skippingChart && /^#{1,3}\s/.test(line)) {
+			skippingChart = false;
+		}
+
+		if (!skippingChart) {
+			result.push(line);
+		}
+	}
+
+	return result.join('\n').trim();
+}
+
 export function mergePptxCharts(
 	markdown: string,
 	charts: PptxChart[],
@@ -269,74 +296,54 @@ export function mergePptxCharts(
 	const slideSections = markdown.split(/(?=^## Slide \d+:)/gm);
 
 	return slideSections
-		.map((section, index) => {
-			const slideNumber = index + 1;
+		.map(section => {
+			const slideHeading = section.match(/^## Slide (\d+):/m);
 
+			if (!slideHeading) {
+				return section.trim();
+			}
+
+			const slideNumber = Number(slideHeading[1]);
+
+			// Remove existing MarkItDown chart output
+			let updatedSection = removeExistingChartSections(section);
+
+			// Get every chart belonging to this slide
 			const slideCharts = charts.filter(
 				chart => chart.slide_number === slideNumber,
 			);
 
-			const slideTables = tables.filter(
-				table => table.slide_number === slideNumber,
-			);
-
-			let updatedSection = section;
-
-			// Replace existing MarkItDown chart content
-			for (const chart of slideCharts) {
-				const chartHeadingRegex = /^### Chart(?:\s*:[^\n]*)?[ \t]*$/m;
-
-				const match = chartHeadingRegex.exec(updatedSection);
-
-				if (!match) continue;
-
-				const start = match.index;
-
-				const nextHeading = updatedSection
-					.slice(start + match[0].length)
-					.search(/^### /m);
-
-				const end =
-					nextHeading === -1
-						? updatedSection.length
-						: start + match[0].length + nextHeading;
-
+			// Generate Markdown for every extracted chart
+			const chartMarkdown = slideCharts.map(chart => {
 				const title =
 					chart.chart_title ||
 					chart.plots[0]?.series[0]?.name ||
 					'Untitled Chart';
 
-				const replacement = [
-					`### Chart: ${title}`,
-					'',
-					createChartMarkdown(chart),
-				].join('\n');
+				return [`### Chart: ${title}`, '', createChartMarkdown(chart)].join(
+					'\n',
+				);
+			});
 
-				updatedSection =
-					updatedSection.slice(0, start) +
-					replacement +
-					'\n\n' +
-					updatedSection.slice(end).replace(/^\s*/, '');
+			// Append all charts
+			if (chartMarkdown.length) {
+				updatedSection += '\n\n' + chartMarkdown.join('\n\n');
 			}
 
-			// Append extracted native tables
+			// Append only native tables not already present
+			const slideTables = tables.filter(
+				table => table.slide_number === slideNumber,
+			);
+
 			for (const table of slideTables) {
-				const headers = table.columns;
+				if (hasEquivalentMarkdownTable(updatedSection, table)) {
+					continue;
+				}
 
-				const tableMarkdown = [
-					`### Table${table.table_title ? `: ${table.table_title}` : ''}`,
-					'',
-					`| ${headers.join(' | ')} |`,
-					`| ${headers.map(() => '---').join(' | ')} |`,
-					...table.rows.map(
-						row => `| ${row.map(value => value ?? '').join(' | ')} |`,
-					),
-				].join('\n');
-
-				updatedSection = `${updatedSection.trimEnd()}\n\n${tableMarkdown}\n`;
+				updatedSection += '\n\n' + createTableMarkdown(table);
 			}
 
-			return updatedSection.trimEnd();
+			return updatedSection.trim();
 		})
 		.join('\n\n')
 		.trim();
@@ -348,7 +355,7 @@ export function createChartMarkdown(chart: PptxChart): string {
 	for (const plot of chart.plots ?? []) {
 		const chartType = plot.chart_type.toUpperCase();
 
-		if (chartType.includes('SCATTER') || chartType.includes('BUBBLE')) {
+		if (chartType.includes('SCATTER')) {
 			for (const series of plot.series) {
 				if (!series.data?.length) continue;
 
@@ -358,6 +365,24 @@ export function createChartMarkdown(chart: PptxChart): string {
 					'| X | Y |',
 					'|---:|---:|',
 					...series.data.map(({ x, y }) => `| ${x ?? ''} | ${y ?? ''} |`),
+				);
+			}
+
+			continue;
+		}
+
+		if (chartType === 'BUBBLE') {
+			for (const series of plot.series) {
+				if (!series.data?.length) continue;
+
+				markdown.push(
+					`**${series.name}**`,
+					'',
+					'| X | Y | Bubble Size |',
+					'|---:|---:|---:|',
+					...series.data.map(
+						({ x, y, size }) => `| ${x ?? ''} | ${y ?? ''} | ${size ?? ''} |`,
+					),
 				);
 			}
 
@@ -384,4 +409,123 @@ export function createChartMarkdown(chart: PptxChart): string {
 	}
 
 	return markdown.join('\n');
+}
+
+function hasEquivalentMarkdownTable(
+	markdown: string,
+	table: PptxTable,
+): boolean {
+	const expectedRows = normalizeTableRows([table.columns, ...table.rows]);
+
+	const existingTables = extractMarkdownTables(markdown);
+
+	return existingTables.some(existingTable => {
+		const actualRows = normalizeTableRows(existingTable);
+
+		return (
+			actualRows.length === expectedRows.length &&
+			actualRows.every((row, rowIndex) => {
+				const expected = expectedRows[rowIndex];
+
+				return (
+					row.length === expected.length &&
+					row.every((cell, cellIndex) => cell === expected[cellIndex])
+				);
+			})
+		);
+	});
+}
+
+function createTableMarkdown(table: PptxTable): string {
+	const headers = table.columns;
+
+	return [
+		`### Table${table.table_title ? `: ${table.table_title}` : ''}`,
+		'',
+		`| ${headers.join(' | ')} |`,
+		`| ${headers.map(() => '---').join(' | ')} |`,
+		...table.rows.map(
+			row => `| ${row.map(value => value ?? '').join(' | ')} |`,
+		),
+	].join('\n');
+}
+
+// function extractMarkdownTables(markdown: string): string[][][] {
+// 	const lines = markdown.split('\n');
+// 	const tables: string[][][] = [];
+
+// 	let currentTable: string[][] = [];
+
+// 	const saveTable = () => {
+// 		if (currentTable.length > 0) {
+// 			tables.push(currentTable);
+// 			currentTable = [];
+// 		}
+// 	};
+
+// 	for (const line of lines) {
+// 		const trimmedLine = line.trim();
+
+// 		// Check whether the line belongs to a Markdown table.
+// 		if (!trimmedLine.startsWith('|') || !trimmedLine.endsWith('|')) {
+// 			saveTable();
+// 			continue;
+// 		}
+
+// 		// Extract individual cells.
+// 		const cells = trimmedLine
+// 			.slice(1, -1)
+// 			.split('|')
+// 			.map(cell => cell.trim());
+
+// 		// Skip Markdown separator rows.
+// 		const isSeparator = cells.every(cell => /^:?-+:?$/.test(cell));
+
+// 		if (isSeparator) continue;
+
+// 		currentTable.push(cells);
+// 	}
+
+// 	// Save the final table if the Markdown ends with one.
+// 	saveTable();
+
+// 	return tables;
+// }
+function extractMarkdownTables(markdown: string): string[][][] {
+	const lines = markdown.split('\n');
+	const tables: string[][][] = [];
+
+	let currentTable: string[][] = [];
+
+	const saveTable = () => {
+		if (currentTable.length > 0) {
+			tables.push(currentTable);
+			currentTable = [];
+		}
+	};
+
+	for (const line of lines) {
+		const trimmed = line.trim();
+
+		if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) {
+			saveTable();
+			continue;
+		}
+
+		const cells = trimmed
+			.slice(1, -1)
+			.split('|')
+			.map(cell => cell.trim());
+
+		// Ignore Markdown separator rows.
+		if (cells.every(cell => /^:?-+:?$/.test(cell))) {
+			continue;
+		}
+
+		currentTable.push(cells);
+	}
+
+	saveTable();
+
+	return tables;
 }

@@ -127,3 +127,15 @@ export function normalizeMarkdown(markdown: string): string {
 
 // 	return result.join('\n');
 // }
+
+// export function normalizeTableRows(
+// 	rows: (string | number | null)[][],
+// ): string[][] {
+// 	return rows.map(row => row.map(value => String(value ?? '').trim()));
+// }
+
+export function normalizeTableRows(
+	rows: (string | number | null)[][],
+): string[][] {
+	return rows.map(row => row.map(value => String(value ?? '').trim()));
+}
