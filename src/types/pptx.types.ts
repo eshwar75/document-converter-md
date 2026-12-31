@@ -1,6 +1,7 @@
 export interface PptxChartPoint {
 	x: number | null;
 	y: number | null;
+	size?: number | null;
 }
 
 export interface PptxChartColor {
@@ -83,7 +84,31 @@ export interface PptxTable {
 	rows: (string | number | null)[][];
 }
 
+export interface PptxShape {
+	slide_number: number;
+	shape_id: number;
+	shape_type: string;
+	name: string;
+	text: string;
+	position: {
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+	};
+}
+
+export interface PptxConnector {
+	slide_number: number;
+	shape_id: number;
+	connector_type: string;
+	start_shape_id?: number | null;
+	end_shape_id?: number | null;
+}
+
 export interface PptxContent {
 	charts: PptxChart[];
 	tables: PptxTable[];
+	shapes: PptxShape[];
+	connectors: PptxConnector[];
 }

@@ -319,7 +319,13 @@ import {
 	TEXT_ENCODINGS,
 } from '../config';
 
-import { ConvertedDocument, PptxTable, PptxChart } from '../types';
+import {
+	ConvertedDocument,
+	PptxTable,
+	PptxChart,
+	PptxShape,
+	PptxConnector,
+} from '../types';
 import { detectPDFType, extractFile } from '../adapters';
 import { convertJsonToMarkdown } from '../converters';
 import { processDocumentChunks } from '../services';
@@ -368,6 +374,8 @@ export async function convertFile(file: string): Promise<boolean> {
 		let totalSlides = 0;
 		let charts: PptxChart[] = [];
 		let tables: PptxTable[] = [];
+		let shapes: PptxShape[] = [];
+		let connectors: PptxConnector[] = [];
 
 		// Get PDF page count
 		if (isPdf) {
@@ -415,6 +423,8 @@ export async function convertFile(file: string): Promise<boolean> {
 
 			charts = pptxContent.charts;
 			tables = pptxContent.tables;
+			shapes = pptxContent.shapes;
+			connectors = pptxContent.connectors;
 
 			markdown = mergePptxCharts(markdown, charts, tables);
 			// markdown = mergePptxCharts(markdown, charts);
@@ -448,7 +458,7 @@ export async function convertFile(file: string): Promise<boolean> {
 				format: ConversionFormat.MARKDOWN,
 				text: markdown,
 			},
-			...(isPptx && { charts, tables }),
+			...(isPptx && { charts, tables, shapes, connectors }),
 		};
 
 		// Save JSON
