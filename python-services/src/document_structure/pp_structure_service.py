@@ -92,7 +92,7 @@ import sys
 import json
 from pathlib import Path
 from paddleocr import PPStructureV3
-from pdf import analyze_ocr_quality, render_pdf_pages
+from utils import analyze_ocr_quality, render_pdf_pages
 
 # def extract_markdown(result) -> str:
 #     """Extract Markdown text from a PP-StructureV3 page result."""
@@ -203,7 +203,6 @@ def process_document(input_path: str) -> dict:
     }
 
 
-
 # def process_document(input_path: str) -> dict:
 #     file_path = Path(input_path).resolve()
 
@@ -211,11 +210,28 @@ def process_document(input_path: str) -> dict:
 #         raise FileNotFoundError(f"File not found: {file_path}")
 
 #     # Initialize PP-StructureV3
+
 #     pipeline = PPStructureV3(
 #         lang="en",
-#         use_doc_orientation_classify=True,
-#         use_doc_unwarping=True,
-#         use_textline_orientation=True,
+
+#         # Disable optional preprocessing
+#         use_doc_orientation_classify=False,
+#         use_doc_unwarping=False,
+#         use_textline_orientation=False,
+
+#         # Disable unnecessary recognition modules
+#         use_formula_recognition=False,
+#         use_seal_recognition=False,
+#         use_chart_recognition=False,
+
+#         # Keep table recognition enabled
+#         use_table_recognition=True,
+
+#         # Lightweight models
+#         text_detection_model_name="PP-OCRv5_mobile_det",
+#         text_recognition_model_name="PP-OCRv5_mobile_rec",
+#         layout_detection_model_name="PP-DocLayout-S",
+
 #         device="cpu",
 #     )
 
@@ -230,7 +246,7 @@ def process_document(input_path: str) -> dict:
 #     page_images = render_pdf_pages(
 #         str(file_path),
 #         str(temp_dir),
-#         dpi=300,
+#         dpi=200,
 #     )
 
 #     # Process each rendered page
