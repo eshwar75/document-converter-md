@@ -4,13 +4,16 @@ import { PROCESS_CONFIG } from '../config';
 import {
 	IMAGE_OCR_SCRIPT,
 	PDF_DETECTOR_SCRIPT,
+	PP_STRUCTURE_SCRIPT,
+	PPTX_CHARTS_SCRIPT,
 	PYTHON_PATH,
 	PYTHON_SERVICES_DIR,
 	PYTHON_SOURCE_DIR,
 	SCANNED_PDF_OCR_SCRIPT,
 } from './python.adapter';
-import { OCRPage } from '../types';
+import { OCRPage, PPStructureResult } from '../types';
 import { PDFDetectionResult } from '../constants';
+import { PptxChart } from '../services';
 
 const execFileAsync = promisify(execFile);
 
@@ -164,4 +167,18 @@ export async function detectPDFType(
 	const stdout = await executeOCR(PDF_DETECTOR_SCRIPT, inputPath);
 
 	return JSON.parse(stdout) as PDFDetectionResult;
+}
+
+export async function runPPStructure(
+	inputPath: string,
+): Promise<PPStructureResult> {
+	const stdout = await executeOCR(PP_STRUCTURE_SCRIPT, inputPath);
+
+	return JSON.parse(stdout) as PPStructureResult;
+}
+
+export async function runPptxCharts(inputPath: string): Promise<PptxChart[]> {
+	const stdout = await executeOCR(PPTX_CHARTS_SCRIPT, inputPath);
+
+	return JSON.parse(stdout) as PptxChart[];
 }

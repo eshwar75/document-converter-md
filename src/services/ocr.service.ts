@@ -30,7 +30,12 @@
 // }
 
 import path from 'node:path';
-import { runImageOCR, runPPStructure, runScannedPDFOCR } from '../adapters';
+import {
+	runImageOCR,
+	runPPStructure,
+	runPptxCharts,
+	runScannedPDFOCR,
+} from '../adapters';
 
 export async function extractImageText(imagePath: string): Promise<string> {
 	const results = await runImageOCR(path.resolve(imagePath));
@@ -56,4 +61,27 @@ export async function extractPPStructure(inputPath: string): Promise<string> {
 	}
 
 	return result.content.text.trim();
+}
+
+export interface PptxChartPoint {
+	x: number;
+	y: number;
+}
+
+export interface PptxChartSeries {
+	name: string;
+	data: PptxChartPoint[];
+}
+
+export interface PptxChart {
+	slide_number: number;
+	chart_type: string;
+	chart_title: string;
+	series: PptxChartSeries[];
+}
+
+export async function extractPptxCharts(file: string): Promise<PptxChart[]> {
+	const results = await runPptxCharts(path.resolve(file));
+
+	return results as PptxChart[];
 }

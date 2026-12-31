@@ -15,20 +15,19 @@ interface Slide {
 
 function extractSlides(markdown: string): Slide[] {
 	const normalizedMarkdown = normalizeDocumentSections(markdown);
-
 	const sections = splitDocumentSections(normalizedMarkdown);
 
 	const slides: Slide[] = [];
 
-	for (let i = 1; i < sections.length; i += 3) {
-		const slideNumber = Number(sections[i]);
-		const section = sections[i + 1].trim();
-		const content = sections[i + 2]?.trim() ?? '';
+	for (let i = 1; i < sections.length; i += 4) {
+		const sectionNumber = Number(sections[i + 1]);
+		const section = sections[i + 2].trim();
+		const content = sections[i + 3]?.trim() ?? '';
 
 		if (!content) continue;
 
 		slides.push({
-			slide_number: slideNumber,
+			slide_number: sectionNumber,
 			section,
 			content,
 		});
@@ -55,11 +54,14 @@ function splitSlideContent(content: string, options: ChunkOptions) {
 	const parts: {
 		type: 'text' | 'table';
 		content: string;
+		data_type?: 'chart';
+		chart_title?: string;
 	}[] = [];
 
 	let textBuffer: string[] = [];
 	let tableBuffer: string[] = [];
 	let isTable = false;
+	let pendingChartTitle: string | undefined;
 
 	const flushText = () => {
 		const text = textBuffer.join('\n').trim();
@@ -81,14 +83,32 @@ function splitSlideContent(content: string, options: ChunkOptions) {
 			parts.push({
 				type: 'table',
 				content: table,
+				...(pendingChartTitle && {
+					data_type: 'chart' as const,
+					chart_title: pendingChartTitle,
+				}),
 			});
 		}
 
 		tableBuffer = [];
+		pendingChartTitle = undefined;
 	};
 
 	for (const line of lines) {
+		const chartMatch = line.match(/^### Chart:\s*(.+)$/i);
 		const isTableRow = /^\s*\|.*\|\s*$/.test(line);
+
+		if (chartMatch) {
+			if (isTable) {
+				flushTable();
+				isTable = false;
+			}
+
+			flushText();
+
+			pendingChartTitle = chartMatch[1].trim();
+			continue;
+		}
 
 		if (isTableRow) {
 			if (!isTable) {
@@ -122,6 +142,12 @@ function splitSlideContent(content: string, options: ChunkOptions) {
 		return chunks.map(chunk => ({
 			content_type: part.type,
 			content: chunk,
+			...(part.data_type && {
+				data_type: part.data_type,
+			}),
+			...(part.chart_title && {
+				chart_title: part.chart_title,
+			}),
 		}));
 	});
 }
@@ -149,6 +175,12 @@ export function chunkDocument(
 				section: slide.section,
 				content_type: chunk.content_type,
 				content: chunk.content,
+				...('data_type' in chunk && {
+					data_type: chunk.data_type,
+				}),
+				...('chart_title' in chunk && {
+					chart_title: chunk.chart_title,
+				}),
 			});
 		}
 	}

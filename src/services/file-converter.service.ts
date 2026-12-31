@@ -308,6 +308,7 @@ import {
 	extractImageText,
 	extractScannedPDFText,
 	extractPPStructure,
+	extractPptxCharts,
 } from './ocr.service';
 
 import {
@@ -322,7 +323,13 @@ import { ConvertedDocument } from '../types';
 import { detectPDFType, extractFile } from '../adapters';
 import { convertJsonToMarkdown } from '../converters';
 import { processDocumentChunks } from '../services';
-import { normalizeDocumentSections, normalizePptxMarkdown } from '../utils';
+import {
+	normalizeDocumentSections,
+	normalizeMarkdown,
+	// normalizeMarkdownTables,
+	normalizePptxMarkdown,
+	mergePptxCharts,
+} from '../utils';
 
 export async function convertFile(file: string): Promise<boolean> {
 	const relativePath = path.relative(INPUT_DIR, file);
@@ -357,6 +364,7 @@ export async function convertFile(file: string): Promise<boolean> {
 
 		let markdown = '';
 		let totalPages = 0;
+		let totalSlides = 0;
 
 		// Get PDF page count
 		if (isPdf) {
@@ -399,6 +407,12 @@ export async function convertFile(file: string): Promise<boolean> {
 			conversionEngine = ConversionEngine.MARKITDOWN;
 			markdown = await extractFile(file);
 			markdown = normalizeDocumentSections(markdown);
+			// markdown = normalizeMarkdownTables(markdown);
+			const charts = await extractPptxCharts(file);
+			markdown = mergePptxCharts(markdown, charts);
+			markdown = normalizeMarkdown(markdown);
+
+			totalSlides = markdown.match(/^## Slide \d+:/gm)?.length ?? 0;
 		} else {
 			conversionEngine = ConversionEngine.MARKITDOWN;
 			markdown = await extractFile(file);
@@ -417,6 +431,7 @@ export async function convertFile(file: string): Promise<boolean> {
 				filename: inputFilename,
 				file_type: fileExtension,
 				total_pages: totalPages,
+				total_slides: totalSlides,
 				conversion_format: ConversionFormat.MARKDOWN,
 				conversion_status: ConversionStatus.COMPLETED,
 				conversion_engine: conversionEngine,
