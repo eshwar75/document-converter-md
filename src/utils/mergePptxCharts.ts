@@ -1,19 +1,56 @@
-import { PptxChart } from '../services';
+import { PptxChart } from '../types';
 
 function escapeRegex(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function createChartMarkdown(chart: PptxChart): string {
-	const series = chart.series[0];
+	// Handle scatter charts
+	if (chart.chart_type === 'XY_SCATTER') {
+		const series = chart.series.filter(item => item.data?.length);
 
-	if (!series?.data.length) {
+		if (!series.length) {
+			return '';
+		}
+
+		const rows = series.flatMap(item =>
+			item.data!.map(({ x, y }) => `| ${x} | ${y} |`),
+		);
+
+		return ['| X | Y |', '|---:|---:|', ...rows].join('\n');
+	}
+
+	// Handle category-based charts
+	const categories = chart.categories ?? [];
+
+	if (!categories.length || !chart.series.length) {
 		return '';
 	}
 
-	const rows = series.data.map(({ x, y }) => `| ${x} | ${y} |`);
+	const validSeries = chart.series.filter(series => series.values?.length);
 
-	return ['| X | Y |', '|---:|---:|', ...rows].join('\n');
+	if (!validSeries.length) {
+		return '';
+	}
+
+	const headers = ['Category', ...validSeries.map(series => series.name)];
+
+	const separator = headers.map(() => '---');
+
+	const rows = categories.map((category, index) => {
+		const values = validSeries.map(series => {
+			const value = series.values?.[index];
+			return value ?? '';
+		});
+
+		return `| ${[category, ...values].join(' | ')} |`;
+	});
+
+	return [
+		`| ${headers.join(' | ')} |`,
+		`| ${separator.join(' | ')} |`,
+		...rows,
+	].join('\n');
 }
 
 export function mergePptxCharts(markdown: string, charts: PptxChart[]): string {

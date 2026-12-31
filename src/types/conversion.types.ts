@@ -3,6 +3,7 @@ import type {
 	ConversionFormat,
 	ConversionStatus,
 } from '../constants';
+import { PptxChart } from '../types';
 
 export interface ConvertedDocument {
 	metadata: {
@@ -20,4 +21,5 @@ export interface ConvertedDocument {
 		format: ConversionFormat;
 		text: string;
 	};
+	charts?: PptxChart[];
 }
