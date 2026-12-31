@@ -29,3 +29,8 @@ export const PP_STRUCTURE_SCRIPT = path.resolve(
 	PROJECT_ROOT,
 	'python-services/src/document_structure/pp_structure_service.py',
 );
+
+export const PPTX_CHARTS_SCRIPT = path.resolve(
+	PROJECT_ROOT,
+	'python-services/src/ocr/extract-pptx-charts.py',
+);

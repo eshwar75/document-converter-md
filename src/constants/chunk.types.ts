@@ -4,10 +4,14 @@ export interface DocumentChunk {
 	document_id: string;
 	chunk_id: string;
 	chunk_index: number;
-	slide_number?: number;
+	slide_number: number;
 	section: string;
-	content_type: ChunkContentType;
+	content_type: 'text' | 'table';
 	content: string;
+
+	// Chart metadata
+	data_type?: 'chart';
+	chart_title?: string;
 }
 
 export interface ChunkOptions {
